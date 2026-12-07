@@ -32,3 +32,35 @@ dialog{background:linear-gradient(145deg,#282061,#201146);color:white;width:min(
 @media(max-width:720px){header{padding:8px 3vw;gap:6px}header nav{order:0;width:auto;gap:0}nav a{padding:7px 8px;font-size:15px}.brand{font-size:20px}aside{gap:0}.avatar{width:32px;height:32px}#wallet{font-size:16px;padding:5px}.lobby{min-height:630px}.season-poster{top:12%;width:145px;padding:9px 12px}.season-poster strong{font-size:34px}.season-poster span{font-size:11px}.stage{inset:25% 8% 29%}.party{left:84%;top:50%;width:32px;height:32px;font-size:20px}.launch-panel{width:195px;bottom:7%;padding:10px}.launch-panel h1{font-size:23px;margin-bottom:8px}.launch-panel button{border-radius:12px}.mode-select{padding:7px}.launch-panel .primary{font-size:27px;padding:9px;margin-top:6px}.lobby-footer{bottom:1.5%}.lobby-footer a{font-size:12px}.stage img{height:83%}}
 @media(max-width:360px){.brand{display:none}.stage{bottom:32%}}
 @media(max-height:510px) and (min-width:650px){.lobby{min-height:405px}.season-poster{top:19%;width:170px}.season-poster strong{font-size:36px}.launch-panel{width:180px;bottom:9%;padding:8px}.launch-panel h1{font-size:20px;margin:0 0 4px}.launch-panel .primary{font-size:24px;padding:7px}.mode-select{padding:6px}}
+
+/* The lobby and field guide share the competition venue. */
+:root{--arena:url(assets/arena.webp);--alliance-blue:#3884ff;--alliance-red:#ef4856}
+body{background:radial-gradient(ellipse at 75% 12%,#293e5d,transparent 60%),#101720}
+.lobby{background-image:var(--arena);background-position:center 55%}
+.lobby:before{background:linear-gradient(180deg,#0a142667,transparent 27%,transparent 72%,#0b1425aa)}
+.season-poster{width:clamp(208px,19.2vw,365px);aspect-ratio:1.8;display:flex;flex-direction:column;align-items:start;justify-content:end;color:white;background:linear-gradient(5deg,#07152df5,#18386728 83%),var(--arena) 22% 43%/195% auto;box-shadow:0 4px 16px #06132355,inset 0 0 0 1px #b6d9ff48}
+.season-poster:before{display:none}.season-poster strong{font-size:clamp(25px,2.3vw,42px);transform:none}.season-poster small{color:#ffe555;font-size:.67rem}.season-poster span{color:#eee}
+.launch-panel{background:#17202cce;border:1px solid #bbcfea32}
+.platform{background:radial-gradient(ellipse,#e5ffff 15%,#6ee6ff 48%,#10c1ff 61%,#6be8ff 65%,#435567 67%,#172432 73%)}
+.lobby-footer a{background:#dce4eb38;color:#fff;text-transform:uppercase;font-family:var(--display);letter-spacing:.04em}
+.panel .actions button[data-action=team]{border:2px solid transparent;background:#293441}
+.panel .actions button[data-action=team]:before{content:'';display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.6em;background:var(--alliance-blue)}
+.panel .actions button[data-action=team][data-value="1"]:before{background:var(--alliance-red)}
+.panel .actions button[data-action=team][aria-pressed=true]{border-color:white;background:#384a63}
+.hud b:first-child{background:#2468c5}.hud b:last-child{background:#b92d44}
+.hud span{background:#111820;font-weight:800}
+.hud[hidden]{display:none}
+#playlist-picker{width:min(840px,94vw);padding:0;border:0;border-radius:12px;background:#1c163e}
+#playlist-picker[open]{display:grid;grid-template-columns:1fr 1.05fr}
+#playlist-picker form{position:absolute;right:12px;top:12px;z-index:1}
+.picker-art{display:flex;flex-direction:column;justify-content:end;padding:28px;background:linear-gradient(0deg,#10152b,transparent 82%),var(--arena) 22% center/cover;clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.picker-art h2{font-size:clamp(40px,6vw,90px);margin:3px 0}.picker-body{padding:48px 24px 22px 8px}
+body[data-page=locker]{background:radial-gradient(ellipse at 75% 50%,#1294c5 0,#086599 30%,#10375d 70%,#121f35)}
+body[data-page=locker] .panel{position:relative;max-width:1340px;min-height:74vh;padding-right:min(49vw,650px)}
+body[data-page=locker] .cards{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+body[data-page=locker] .card{padding:12px;border:1px solid #a5ddfa66;background:linear-gradient(130deg,#468bb8,#276598)}
+body[data-page=locker] .card img{height:100px}
+.locker-stage{position:absolute;right:3%;top:2%;width:44%;text-align:center}.locker-stage img{width:100%;max-height:52vh;object-fit:contain}.locker-stage h2{margin:4px}.locker-stage p{margin:0 auto}
+@media(max-width:720px){.season-poster{width:145px}.season-poster strong{font-size:24px}body[data-page=locker] .panel{display:flex;flex-direction:column;padding-right:4vw}.locker-stage{position:static;width:100%;order:0}.locker-stage img{max-height:27vh}.locker-stage p{margin-bottom:18px}body[data-page=locker] .cards{order:1}header nav a{padding:8px 6px;font-size:14px}}
+@media(max-width:480px){#playlist-picker[open]{display:block}.picker-art{height:100px;clip-path:none;padding:14px 20px}.picker-art h2{font-size:35px}.picker-body{padding:20px}.season-poster{top:12%}}
+@media(max-width:385px){header{gap:3px}.brand{display:none}header nav{gap:0}.avatar{width:30px;height:30px}}

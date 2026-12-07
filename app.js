@@ -49,7 +49,7 @@ function render(){
       const owned=save.owned.includes(i);if(shop?!price:!owned)return '';
       const equipped=save.equipped===i;
       return '<article class="card">'+robot(i)+'<small>Rivet wrap</small><h3>'+name+'</h3>'+(shop&&!owned?'<button data-action="buy" data-value="'+i+'" '+(save.bolts<price?'disabled':'')+'>Buy · '+price+' Bolts</button>':equipped?'Equipped':btn('Equip','equip',i))+'</article>';
-    }).join('')+'</div>');return;
+    }).join('')+'</div>'+(shop?'':'<div class="locker-stage">'+robot(save.equipped)+'<small>Equipped robot</small><h2>Rivet</h2><p>'+paints[save.equipped][0]+'</p></div>'));return;
   }
   if(page==='career'||page==='leaderboard'||page==='replays'){
     const rows=save.history.map((r,i)=>({...r,i}));if(page==='leaderboard')rows.sort((a,b)=>Math.max(...b.score)-Math.max(...a.score));
@@ -59,6 +59,9 @@ function render(){
   if(page==='rules'){main.innerHTML=panel('2026 · Rebuilt','Match rules','<p>Fuel entering an active HUB scores one point. Both hubs score in the 20-second autonomous period, the 10-second transition, and the last 30 seconds. Between transition and end game, the active hub alternates every 25 seconds. The alliance ahead after auto goes inactive first. A tie is broken by the match seed.</p>'+btn('Back to lobby','home'));return}
   if(page==='setup'){
     main.innerHTML=panel('Solo session','Single player','<div class="actions">'+btn('Blue alliance','team',0)+btn('Red alliance','team',1)+'</div><p>Tap the field to choose a legal starting spot.</p><canvas class="field" tabindex="0" aria-label="Starting spot. Use up and down arrows to select a lane."></canvas><div class="actions">'+btn('Start match','start','',true)+'</div>');
+    for(const button of main.querySelectorAll('[data-action="team"]')){
+      button.setAttribute('aria-pressed',String(Number(button.dataset.value)===Number(spot.red)));
+    }
     const canvas=main.querySelector('canvas'),lanes=[.08,.3,.69,.92];drawField(canvas,null,spot);
     canvas.onpointerdown=e=>{const box=canvas.getBoundingClientRect(),y=(e.clientY-box.top)/box.height;spot.y=lanes.reduce((a,b)=>Math.abs(a-y)<Math.abs(b-y)?a:b);drawField(canvas,null,spot)};
     canvas.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();spot.y=lanes[(lanes.indexOf(spot.y)+(e.key==='ArrowDown'?1:3))%4];drawField(canvas,null,spot)}};return;
@@ -68,7 +71,7 @@ function render(){
   }
   const shortMode=['Solo','Multiplayer','Duel'][playlist];
   main.innerHTML=`<section class="lobby" aria-label="Competition lobby">
-    <a class="season-poster" href="#rules"><small>FRC • Season 2026</small><strong>Rebuilt</strong><span>Field guide <b>↗</b></span></a>
+    <a class="season-poster" href="#rules"><small>FRC • Season 2026</small><strong>Field guide</strong><span>2026 Rebuilt &nbsp; ↗</span></a>
     <div class="stage"><div class="nameplate"><i aria-hidden="true">♛</i><div><b>Rivet</b><span>In lobby</span></div></div>
       <div class="platform"></div>${robot(save.equipped)}
     </div>
@@ -77,7 +80,7 @@ function render(){
       <button class="mode-select" data-action="pick-mode" aria-haspopup="dialog"><strong>Ranked: ${playlist===2?'On':'Off'}</strong><span>${shortMode} ﹀</span></button>
       ${btn('Play','launch','',true)}
     </div>
-    <footer class="lobby-footer"><b>Fieldshift</b><div><a href="#locker">Locker</a><a href="#settings">Settings</a></div></footer>
+    <footer class="lobby-footer"><b>Fieldshift</b><div><a href="#replays">Replays</a><a href="#settings">Settings</a></div></footer>
   </section>`;
 
 }
