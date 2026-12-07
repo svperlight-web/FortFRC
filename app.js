@@ -7,7 +7,7 @@ let save=initial;
 try{save={...initial,...JSON.parse(localStorage.getItem('fieldshift-save-v1'))}}catch{}
 let playlist=0,spot={red:false,y:.08},frame=0,game=null,peer=null,channel=null;
 function persist(){try{localStorage.setItem('fieldshift-save-v1',JSON.stringify(save))}catch{}wallet()}
-function wallet(){document.querySelector('#wallet').textContent='ϟ '+save.bolts+' Bolts'}
+function wallet(){document.querySelector('#wallet').innerHTML='<i aria-hidden="true">ϟ</i> '+save.bolts;document.querySelector('#wallet').setAttribute('aria-label',save.bolts+' Bolts, open item shop')}
 const btn=(label,action,value='',primary=false)=>'<button class="'+(primary?'primary':'')+'" data-action="'+action+'" data-value="'+value+'">'+label+'</button>';
 const robot=i=>'<img src="./assets/rivet.webp" style="filter:hue-rotate('+paints[i][1]+'deg)" alt="Rivet wearing '+paints[i][0]+'">';
 const panel=(label,title,body)=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+'</section>';
@@ -37,6 +37,7 @@ function matchPage(){
 function render(){
   cancelAnimationFrame(frame);wallet();
   let page=location.hash.slice(1)||'play';
+  document.body.dataset.page=page;
   if(page!=='match'&&page!=='results'&&page!=='room'&&page!=='ranked')disconnect();
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+page);
   if(page==='match'&&game){matchPage();return}
@@ -65,14 +66,40 @@ function render(){
   if(page==='room'||page==='ranked'){
     main.innerHTML=panel(page==='room'?'Room play':'Competitive · 1v1',page==='room'?'Multiplayer':'Ranked', '<div class="actions">'+(page==='room'?btn('Create room','host')+'<input id="code" placeholder="Room code" maxlength="6" aria-label="Room code">'+btn('Join room','join'):btn('Find match','queue','',true))+'</div><p role="status" id="status"></p>');return;
   }
-  main.innerHTML='<section class="hero"><div class="hero-copy"><small>FRC &nbsp; / &nbsp; 2026 Season</small><h1>Rebuilt</h1><p>'+descriptions[playlist]+'</p><div class="actions">'+btn(playlist===0?'Play':playlist===1?'Find a room':'Enter ranked','launch','',true)+'<a href="#rules">Rules</a></div></div><div class="stage">'+robot(save.equipped)+'<small>RVT–01 &nbsp; / &nbsp; Rivet</small></div></section><section class="rail"><small>Matchmaking</small><h2>Select playlist</h2><div class="cards">'+modes.map((m,i)=>'<button aria-pressed="'+(playlist===i)+'" class="card '+(playlist===i?'selected':'')+'" data-action="mode" data-value="'+i+'"><small>'+['Solo session','Room play','Competitive'][i]+'</small><strong>'+m+'</strong></button>').join('')+'</div></section>';
+  const shortMode=['Solo','Multiplayer','Duel'][playlist];
+  main.innerHTML=`<section class="lobby" aria-label="Competition lobby">
+    <a class="season-poster" href="#rules"><small>FRC • Season 2026</small><strong>Rebuilt</strong><span>Field guide <b>↗</b></span></a>
+    <div class="stage"><div class="nameplate"><i aria-hidden="true">♛</i><div><b>Rivet</b><span>In lobby</span></div></div>
+      <div class="platform"></div>${robot(save.equipped)}
+    </div>
+    <a class="party" href="#room" aria-label="Open multiplayer room"><span>+</span></a>
+    <div class="launch-panel"><h1>Rebuilt</h1>
+      <button class="mode-select" data-action="pick-mode" aria-haspopup="dialog"><strong>Ranked: ${playlist===2?'On':'Off'}</strong><span>${shortMode} ﹀</span></button>
+      ${btn('Play','launch','',true)}
+    </div>
+    <footer class="lobby-footer"><b>Fieldshift</b><div><a href="#locker">Locker</a><a href="#settings">Settings</a></div></footer>
+  </section>`;
+
 }
 document.onclick=e=>{
   const b=e.target.closest('[data-action]');if(!b)return;
   const v=Number(b.dataset.value);
   switch(b.dataset.action){
     case 'home':case 'leave':game=null;go('play');break;
-    case 'mode':playlist=v;render();break;
+    case 'pick-mode': {
+      const picker=document.querySelector('#playlist-picker');
+      picker.querySelector('.playlist-options').innerHTML=modes.map((name,i)=>
+        '<button class="playlist-option" data-action="mode" data-value="'+i+'" aria-pressed="'+(i===playlist)+'"><strong>'+name+'</strong><span>'+descriptions[i]+'</span></button>').join('');
+      picker.showModal();
+      picker.querySelector('[aria-pressed="true"]').focus();
+      break;
+    }
+    case 'mode':
+      playlist=v;
+      document.querySelector('#playlist-picker').close();
+      render();
+      document.querySelector('.mode-select').focus();
+      break;
     case 'launch':go(['setup','room','ranked'][playlist]);break;
     case 'team':spot.red=!!v;render();break;
     case 'start':start();break;
