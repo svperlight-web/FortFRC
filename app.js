@@ -1,15 +1,13 @@
 const main=document.querySelector('main');
 const paints=[['Factory Orange',0,0],['Glacier Blue',175,100],['Ion Orchid',270,200],['Acid Circuit',60,300]];
-const modes=['Single player','Multiplayer','Ranked'];
-const descriptions=['Set your starting spot and launch a solo match.','Host a room or join a friend with their room code.','Find another driver for a competitive duel.'];
 const initial={bolts:0,owned:[0],equipped:0,history:[],hud:true};
 let save=initial;
 try{save={...initial,...JSON.parse(localStorage.getItem('fieldshift-save-v1'))}}catch{}
-let playlist=0,spot={red:false,y:.08},frame=0,game=null,peer=null,channel=null;
+let spot={red:false,y:.08},frame=0,game=null,peer=null,channel=null;
 function persist(){try{localStorage.setItem('fieldshift-save-v1',JSON.stringify(save))}catch{}wallet()}
 function wallet(){document.querySelector('#wallet').innerHTML='<i aria-hidden="true">ϟ</i> '+save.bolts;document.querySelector('#wallet').setAttribute('aria-label',save.bolts+' Bolts, open item shop')}
 const btn=(label,action,value='',primary=false)=>'<button class="'+(primary?'primary':'')+'" data-action="'+action+'" data-value="'+value+'">'+label+'</button>';
-const robot=i=>'<img src="./assets/rivet.webp" style="filter:hue-rotate('+paints[i][1]+'deg)" alt="Rivet wearing '+paints[i][0]+'">';
+const swatch=i=>'<div class="swatch finish-'+i+'" aria-label="'+paints[i][0]+' finish preview"></div>';
 const panel=(label,title,body)=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+'</section>';
 function go(route){if(location.hash==='#'+route)render();else location.hash=route}
 function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=Date.now(),ranked=false){
@@ -45,11 +43,11 @@ function render(){
     const [blue,red]=game.world.score;main.innerHTML=panel('Final score',blue===red?'Tie game':blue>red?'Blue wins':'Red wins','<h2>Blue '+blue+' &nbsp; Red '+red+'</h2><p>'+(game.replay?'Replay complete':'Match complete · +100 Bolts')+'</p>'+btn('Return to lobby','home'));return;
   }
   if(page==='locker'||page==='shop'){
-    const shop=page==='shop';main.innerHTML=panel(shop?'Cosmetics':'Owned robot · Rivet',shop?'Item shop':'Locker','<p>'+(shop?'Earn 100 Bolts for each completed match.':'Choose the wrap for your lobby robot.')+'</p><div class="cards">'+paints.map(([name,hue,price],i)=>{
+    const shop=page==='shop';main.innerHTML=panel(shop?'Cosmetics':'Your collection',shop?'Item shop':'Locker','<p>'+(shop?'Earn 100 Bolts for each completed match.':'Choose an owned wrap to equip.')+'</p><div class="cards">'+paints.map(([name,hue,price],i)=>{
       const owned=save.owned.includes(i);if(shop?!price:!owned)return '';
       const equipped=save.equipped===i;
-      return '<article class="card">'+robot(i)+'<small>Rivet wrap</small><h3>'+name+'</h3>'+(shop&&!owned?'<button data-action="buy" data-value="'+i+'" '+(save.bolts<price?'disabled':'')+'>Buy · '+price+' Bolts</button>':equipped?'Equipped':btn('Equip','equip',i))+'</article>';
-    }).join('')+'</div>'+(shop?'':'<div class="locker-stage">'+robot(save.equipped)+'<small>Equipped robot</small><h2>Rivet</h2><p>'+paints[save.equipped][0]+'</p></div>'));return;
+      return '<article class="card">'+swatch(i)+'<small>Wrap</small><h3>'+name+'</h3>'+(shop&&!owned?'<button data-action="buy" data-value="'+i+'" '+(save.bolts<price?'disabled':'')+'>Buy · '+price+' Bolts</button>':equipped?'Equipped':btn('Equip','equip',i))+'</article>';
+    }).join('')+'</div>');return;
   }
   if(page==='career'||page==='leaderboard'||page==='replays'){
     const rows=save.history.map((r,i)=>({...r,i}));if(page==='leaderboard')rows.sort((a,b)=>Math.max(...b.score)-Math.max(...a.score));
@@ -69,41 +67,13 @@ function render(){
   if(page==='room'||page==='ranked'){
     main.innerHTML=panel(page==='room'?'Room play':'Competitive · 1v1',page==='room'?'Multiplayer':'Ranked', '<div class="actions">'+(page==='room'?btn('Create room','host')+'<input id="code" placeholder="Room code" maxlength="6" aria-label="Room code">'+btn('Join room','join'):btn('Find match','queue','',true))+'</div><p role="status" id="status"></p>');return;
   }
-  const shortMode=['Solo','Multiplayer','Duel'][playlist];
-  main.innerHTML=`<section class="lobby" aria-label="Competition lobby">
-    <a class="season-poster" href="#rules"><small>FRC • Season 2026</small><strong>Field guide</strong><span>2026 Rebuilt &nbsp; ↗</span></a>
-    <div class="stage"><div class="nameplate"><i aria-hidden="true">♛</i><div><b>Rivet</b><span>In lobby</span></div></div>
-      <div class="platform"></div>${robot(save.equipped)}
-    </div>
-    <a class="party" href="#room" aria-label="Open multiplayer room"><span>+</span></a>
-    <div class="launch-panel"><h1>Rebuilt</h1>
-      <button class="mode-select" data-action="pick-mode" aria-haspopup="dialog"><strong>Ranked: ${playlist===2?'On':'Off'}</strong><span>${shortMode} ﹀</span></button>
-      ${btn('Play','launch','',true)}
-    </div>
-    <footer class="lobby-footer"><b>Fieldshift</b><div><a href="#replays">Replays</a><a href="#settings">Settings</a></div></footer>
-  </section>`;
-
+  showCarousel(main);
 }
 document.onclick=e=>{
   const b=e.target.closest('[data-action]');if(!b)return;
   const v=Number(b.dataset.value);
   switch(b.dataset.action){
     case 'home':case 'leave':game=null;go('play');break;
-    case 'pick-mode': {
-      const picker=document.querySelector('#playlist-picker');
-      picker.querySelector('.playlist-options').innerHTML=modes.map((name,i)=>
-        '<button class="playlist-option" data-action="mode" data-value="'+i+'" aria-pressed="'+(i===playlist)+'"><strong>'+name+'</strong><span>'+descriptions[i]+'</span></button>').join('');
-      picker.showModal();
-      picker.querySelector('[aria-pressed="true"]').focus();
-      break;
-    }
-    case 'mode':
-      playlist=v;
-      document.querySelector('#playlist-picker').close();
-      render();
-      document.querySelector('.mode-select').focus();
-      break;
-    case 'launch':go(['setup','room','ranked'][playlist]);break;
     case 'team':spot.red=!!v;render();break;
     case 'start':start();break;
     case 'replay':start(save.history[v].seed,true);break;

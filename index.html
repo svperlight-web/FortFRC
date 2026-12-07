@@ -9,16 +9,10 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="#play" aria-label="Fieldshift home">FS</a>
-    <nav aria-label="Main navigation">
-      <a href="#play">Play</a><a href="#locker">Locker</a><a href="#shop">Item shop</a><a href="#ranked">Compete</a><a href="#career">Career</a>
-    </nav>
-    <aside><a href="#shop" id="wallet"></a><a class="avatar" href="#settings" aria-label="Settings"><img src="./assets/rivet.webp" alt=""></a></aside>
+    <a class="brand" href="#play" aria-label="Fieldshift home"><b>FS</b> <span>Fieldshift</span></a>
+    <nav aria-label="Main navigation"><a href="#play">Play</a><a href="#locker">Locker</a><a href="#shop">Shop</a><a href="#career">Career</a></nav>
+    <aside><a href="#shop" id="wallet"></a><a class="settings" href="#settings"><span aria-hidden="true">⚙</span> Settings</a></aside>
   </header>
   <main></main>
-  <dialog id="playlist-picker" aria-labelledby="picker-title">
-    <form method="dialog"><button class="close" aria-label="Close playlist selection">×</button></form>
-    <div class="picker-art"><small>2026 competition season</small><h2>Rebuilt</h2></div><div class="picker-body"><h2 id="picker-title">Select playlist</h2><div class="playlist-options"></div></div>
-  </dialog>
-  <script src="./vendor/peerjs.min.js" defer></script><script src="./game.js" defer></script><script src="./app.js" defer></script>
+  <script src="./vendor/peerjs.min.js" defer></script><script src="./game.js" defer></script><script src="./carousel.js" defer></script><script src="./app.js" defer></script>
 </body></html>
