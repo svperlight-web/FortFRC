@@ -8,13 +8,15 @@ function persist(){try{localStorage.setItem('fieldshift-save-v1',JSON.stringify(
 function wallet(){document.querySelector('#wallet').innerHTML='<i aria-hidden="true">ϟ</i> '+save.bolts;document.querySelector('#wallet').setAttribute('aria-label',save.bolts+' Bolts, open item shop')}
 const btn=(label,action,value='',primary=false)=>'<button class="'+(primary?'primary':'')+'" data-action="'+action+'" data-value="'+value+'">'+label+'</button>';
 const swatch=i=>'<div class="swatch finish-'+i+'" aria-label="'+paints[i][0]+' finish preview"></div>';
-const panel=(label,title,body)=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+'</section>';
+let returnRoute='play';
+const screenBar=(actions='')=>'<div class="screen-bar"><a href="#'+(['settings','rules'].includes(document.body.dataset.page)?returnRoute:'play')+'">Back</a>'+actions+'</div>';
+const panel=(label,title,body,bar=screenBar())=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+bar+'</section>';
 function go(route){if(location.hash==='#'+route)render();else location.hash=route}
 function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=Date.now(),ranked=false){
   game={seed,replay,ranked,world:matchWorld(seed),startTime,pausedAt:0};go('match');
 }
 function matchPage(){
-  main.innerHTML=panel('2026 · Rebuilt',game.replay?'Match replay':'Match field','<div class="hud"><b id="blue"></b><span id="clock"></span><b id="red"></b></div><canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas><div class="actions">'+(!channel?btn('Pause','pause'):'')+btn('Leave match','leave')+'</div>');
+  main.innerHTML=panel('2026 · Rebuilt',game.replay?'Match replay':'Match field','<div class="hud"><b id="blue"></b><span id="clock"></span><b id="red"></b></div><canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas><div class="actions">'+(!channel?btn('Pause','pause'):'')+btn('Leave match','leave')+'</div>','');
   main.querySelector('.hud').hidden=!save.hud;
   const canvas=main.querySelector('canvas'),blue=main.querySelector('#blue'),red=main.querySelector('#red'),clock=main.querySelector('#clock');
   function update(){
@@ -35,12 +37,14 @@ function matchPage(){
 function render(){
   cancelAnimationFrame(frame);wallet();
   let page=location.hash.slice(1)||'play';
+  const previous=document.body.dataset.page;
+  if(['settings','rules'].includes(page)&&previous&&!['settings','rules','match','results'].includes(previous))returnRoute=previous;
   document.body.dataset.page=page;
   if(page!=='match'&&page!=='results'&&page!=='room'&&page!=='ranked')disconnect();
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+page);
   if(page==='match'&&game){matchPage();return}
   if(page==='results'&&game){
-    const [blue,red]=game.world.score;main.innerHTML=panel('Final score',blue===red?'Tie game':blue>red?'Blue wins':'Red wins','<h2>Blue '+blue+' &nbsp; Red '+red+'</h2><p>'+(game.replay?'Replay complete':'Match complete · +100 Bolts')+'</p>'+btn('Return to lobby','home'));return;
+    const [blue,red]=game.world.score;main.innerHTML=panel('Final score',blue===red?'Tie game':blue>red?'Blue wins':'Red wins','<h2>Blue '+blue+' &nbsp; Red '+red+'</h2><p>'+(game.replay?'Replay complete':'Match complete · +100 Bolts')+'</p>'+btn('Return to lobby','home'),'');return;
   }
   if(page==='locker'||page==='shop'){
     const shop=page==='shop';main.innerHTML=panel(shop?'Cosmetics':'Your collection',shop?'Item shop':'Locker','<p>'+(shop?'Earn 100 Bolts for each completed match.':'Choose an owned wrap to equip.')+'</p><div class="cards">'+paints.map(([name,hue,price],i)=>{
@@ -51,12 +55,17 @@ function render(){
   }
   if(page==='career'||page==='leaderboard'||page==='replays'){
     const rows=save.history.map((r,i)=>({...r,i}));if(page==='leaderboard')rows.sort((a,b)=>Math.max(...b.score)-Math.max(...a.score));
-    main.innerHTML=panel('Driver profile',page==='career'?'Career':page,'<div class="actions"><a href="#leaderboard">Local leaderboard</a><a href="#replays">Replays</a><a href="#rules">Rules</a></div>'+rows.map(r=>'<div class="list">'+new Date(r.at).toLocaleDateString()+' · Blue '+r.score[0]+' – Red '+r.score[1]+' &nbsp; '+btn('Watch replay','replay',r.i)+'</div>').join('')+(rows.length?'':'<p>Finish a match to save your first score and replay.</p>'));return;
+    const standings=page==='leaderboard'&&rows.length
+      ? '<div class="table-wrap"><table><thead><tr><th>#</th><th>Match</th><th>Blue</th><th>Red</th><th>Replay</th></tr></thead><tbody>'+rows.map((r,index)=>'<tr><td>'+(index+1)+'</td><td>'+new Date(r.at).toLocaleDateString()+'</td><td>'+r.score[0]+'</td><td>'+r.score[1]+'</td><td>'+btn('Watch','replay',r.i)+'</td></tr>').join('')+'</tbody></table></div>'
+      : '';
+    main.innerHTML=panel('Driver profile',page==='career'?'Career':page, '<div class="tab-strip">'+[['career','Career'],['leaderboard','Leaderboard'],['replays','Replays']].map(([id,label])=>'<a href="#'+id+'" '+(page===id?'aria-current="page"':'')+'>'+label+'</a>').join('')+'</div>' +(standings||rows.map(r=>'<div class="list">'+new Date(r.at).toLocaleDateString()+' · Blue '+r.score[0]+' – Red '+r.score[1]+' &nbsp; '+btn('Watch replay','replay',r.i)+'</div>').join(''))+(rows.length?'':'<p class="empty">Finish a match to save your first score and replay.</p>'));return;
   }
-  if(page==='settings'){main.innerHTML=panel('Match display','Settings',btn('Match HUD · '+(save.hud?'On':'Off'),'hud'));return}
-  if(page==='rules'){main.innerHTML=panel('2026 · Rebuilt','Match rules','<p>Fuel entering an active HUB scores one point. Both hubs score in the 20-second autonomous period, the 10-second transition, and the last 30 seconds. Between transition and end game, the active hub alternates every 25 seconds. The alliance ahead after auto goes inactive first. A tie is broken by the match seed.</p>'+btn('Back to lobby','home'));return}
+  if(page==='settings'){main.innerHTML=panel('Match display','Settings','<div class="screen-card compact"><span class="screen-label">Display</span>'+btn('Match HUD · '+(save.hud?'On':'Off'),'hud')+'</div>');return}
+  if(page==='rules'){main.innerHTML=panel('2026 · Rebuilt','Match rules','<div class="screen-card compact"><h2>Hub scoring</h2><p>Fuel entering an active HUB scores one point. Both hubs score in the 20-second autonomous period, the 10-second transition, and the last 30 seconds. Between transition and end game, the active hub alternates every 25 seconds. The alliance ahead after auto goes inactive first. A tie is broken by the match seed.</p></div>');return}
   if(page==='setup'){
-    main.innerHTML=panel('Solo session','Single player','<div class="actions">'+btn('Blue alliance','team',0)+btn('Red alliance','team',1)+'</div><p>Tap the field to choose a legal starting spot.</p><canvas class="field" tabindex="0" aria-label="Starting spot. Use up and down arrows to select a lane."></canvas><div class="actions">'+btn('Start match','start','',true)+'</div>');
+    main.innerHTML=panel('2026 Rebuilt','Single player',
+      '<div class="setup-grid"><section><span class="screen-label">Field session</span><div class="screen-card setup-cover"><b>Rebuilt</b><span>Normal match</span></div><span class="screen-label">Alliance</span><div class="actions">'+btn('Blue','team',0)+btn('Red','team',1)+'</div></section><section><span class="screen-label">Starting spot</span><canvas class="field" tabindex="0" aria-label="Starting spot. Use up and down arrows to select a lane."></canvas><small>Tap the field or use the arrow keys to choose a starting spot.</small></section></div>',
+      screenBar('<a href="#rules">Rules</a><a href="#settings">Settings</a>'+btn('Start match','start','',true)));
     for(const button of main.querySelectorAll('[data-action="team"]')){
       button.setAttribute('aria-pressed',String(Number(button.dataset.value)===Number(spot.red)));
     }
@@ -65,7 +74,11 @@ function render(){
     canvas.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();spot.y=lanes[(lanes.indexOf(spot.y)+(e.key==='ArrowDown'?1:3))%4];drawField(canvas,null,spot)}};return;
   }
   if(page==='room'||page==='ranked'){
-    main.innerHTML=panel(page==='room'?'Room play':'Competitive · 1v1',page==='room'?'Multiplayer':'Ranked', '<div class="actions">'+(page==='room'?btn('Create room','host')+'<input id="code" placeholder="Room code" maxlength="6" aria-label="Room code">'+btn('Join room','join'):btn('Find match','queue','',true))+'</div><p role="status" id="status"></p>');return;
+    const room=page==='room';
+    const content=room
+      ? '<div class="network-grid"><div class="screen-card"><small>Host</small><h2>Create room</h2>'+btn('Create room','host')+'</div><div class="screen-card"><small>Guest</small><h2>Join a room</h2><div class="actions"><input id="code" placeholder="Room code" maxlength="6" aria-label="Room code">'+btn('Join room','join')+'</div></div></div>'
+      : '<div class="network-grid"><div class="screen-card"><small>Mode</small><h2>1v1 Duel</h2></div><div class="screen-card"><small>Last matches</small>'+ (save.history.filter(r=>r.ranked).slice(0,5).map(r=>'<p>Blue '+r.score[0]+' – Red '+r.score[1]+'</p>').join('')||'<p>No ranked matches recorded yet.</p>')+'</div></div>';
+    main.innerHTML=panel(room?'Room play':'1v1',room?'Multiplayer':'Ranked',content+'<p role="status" id="status"></p>',screenBar('<a href="#settings">Settings</a>'+(room?'':btn('Find match','queue','',true))));return;
   }
   showCarousel(main);
 }
