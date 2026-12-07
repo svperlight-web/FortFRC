@@ -3,7 +3,7 @@ const paints=[['Factory Orange',0,0],['Glacier Blue',175,100],['Ion Orchid',270,
 const initial={bolts:0,owned:[0],equipped:0,history:[],hud:true};
 let save=initial;
 try{save={...initial,...JSON.parse(localStorage.getItem('fieldshift-save-v1'))}}catch{}
-let spot={red:false,y:.08},frame=0,game=null,peer=null,channel=null;
+let spot={red:false,y:.08},frame=0,fieldView=null,game=null,peer=null,channel=null;
 function persist(){try{localStorage.setItem('fieldshift-save-v1',JSON.stringify(save))}catch{}wallet()}
 function wallet(){document.querySelector('#wallet').innerHTML='<i aria-hidden="true">ϟ</i> '+save.bolts;document.querySelector('#wallet').setAttribute('aria-label',save.bolts+' Bolts, open item shop')}
 const btn=(label,action,value='',primary=false)=>'<button class="'+(primary?'primary':'')+'" data-action="'+action+'" data-value="'+value+'">'+label+'</button>';
@@ -12,22 +12,33 @@ let returnRoute='play';
 const screenBar=(actions='')=>'<div class="screen-bar"><a href="#'+(['settings','rules'].includes(document.body.dataset.page)?returnRoute:'play')+'">Back</a>'+actions+'</div>';
 const panel=(label,title,body,bar=screenBar())=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+bar+'</section>';
 function go(route){if(location.hash==='#'+route)render();else location.hash=route}
-function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=Date.now(),ranked=false){
-  game={seed,replay,ranked,world:matchWorld(seed),startTime,pausedAt:0};go('match');
+function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=Date.now(),ranked=false,version=2){
+  game={seed,replay,ranked,version,world:matchWorld(seed,version),startTime,pausedAt:0};go('match');
 }
 function matchPage(){
-  main.innerHTML=panel('2026 · Rebuilt',game.replay?'Match replay':'Match field','<div class="hud"><b id="blue"></b><span id="clock"></span><b id="red"></b></div><canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas><div class="actions">'+(!channel?btn('Pause','pause'):'')+btn('Leave match','leave')+'</div>','');
+  main.innerHTML=panel('2026 · Rebuilt',game.replay?'Match replay':'Match field','<div class="match-stage"><div class="hud"><b id="blue"></b><span id="clock"></span><b id="red"></b></div><canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas></div><div class="actions"><label class="camera-label">Camera <select disabled aria-label="Field camera"><option>Overhead</option></select></label>'+(!channel?btn('Pause','pause'):'')+btn('Leave match','leave')+'</div>','');
   main.querySelector('.hud').hidden=!save.hud;
   const canvas=main.querySelector('canvas'),blue=main.querySelector('#blue'),red=main.querySelector('#red'),clock=main.querySelector('#clock');
+  const stage=main.querySelector('.match-stage'),select=main.querySelector('.camera-label select');
+  const alive=()=>stage.isConnected;
+  import('./field-view.mjs').then(module=>alive()&&module.mountView(stage,spot,alive)).then(view=>{
+    if(!view)return;
+    if(!alive()){view.destroy();return}
+    fieldView=view;canvas.hidden=true;
+    const cameras=['Field','Driver station','Starting spot','Sideline','Overhead'];
+    select.replaceChildren(...cameras.map(name=>new Option(name,name)));
+    select.disabled=false;select.onchange=()=>view.view(select.value);
+    view.draw(game.world);
+  }).catch(error=>{console.warn('3D field unavailable',error);if(alive())select.title='Overhead view is available on this device'});
   function update(){
     const elapsed=Math.max(0,((game.pausedAt||Date.now())-game.startTime)/1000),world=game.world;
     const target=Math.min(Math.floor(elapsed*60),duration*60);
     while(world.tick<target)world.step();
     blue.textContent='Blue '+world.score[0];red.textContent='Red '+world.score[1];
     const left=Math.ceil(duration-Math.min(duration,elapsed));clock.textContent=world.phase()[0]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-    drawField(canvas,world);
+    if(fieldView)fieldView.draw(world);else drawField(canvas,world);
     if(target>=duration*60){
-      if(!game.replay){save.bolts+=100;save.history.unshift({seed:game.seed,score:[...world.score],at:Date.now(),ranked:game.ranked});persist()}
+      if(!game.replay){save.bolts+=100;save.history.unshift({seed:game.seed,version:game.version,score:[...world.score],at:Date.now(),ranked:game.ranked});persist()}
       go('results');return;
     }
     frame=requestAnimationFrame(update);
@@ -35,7 +46,7 @@ function matchPage(){
   update();
 }
 function render(){
-  cancelAnimationFrame(frame);wallet();
+  cancelAnimationFrame(frame);fieldView?.destroy();fieldView=null;wallet();
   let page=location.hash.slice(1)||'play';
   const previous=document.body.dataset.page;
   if(['settings','rules'].includes(page)&&previous&&!['settings','rules','match','results'].includes(previous))returnRoute=previous;
@@ -89,7 +100,7 @@ document.onclick=e=>{
     case 'home':case 'leave':game=null;go('play');break;
     case 'team':spot.red=!!v;render();break;
     case 'start':start();break;
-    case 'replay':start(save.history[v].seed,true);break;
+    case 'replay':start(save.history[v].seed,true,Date.now(),false,save.history[v].version??1);break;
     case 'buy':if(!save.owned.includes(v)&&save.bolts>=paints[v][2]){save.bolts-=paints[v][2];save.owned.push(v);persist();render()}break;
     case 'equip':if(save.owned.includes(v)){save.equipped=v;persist();render()}break;
     case 'hud':save.hud=!save.hud;persist();render();break;

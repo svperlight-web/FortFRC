@@ -1,10 +1,14 @@
 // Fixed simulation steps keep saved matches reproducible across display refresh rates.
 const duration = 160;
-function matchWorld(seed) {
+function matchWorld(seed,version=1) {
   let state = seed >>> 0, tick = 0, firstOff = 1;
   const random = () => ((state = (Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   const balls = [], score=[0,0], auto=[0,0];
-  for(let i=0;i<68;i++) balls.push({x:7+random()*2.5,y:.3+random()*7.4,z:.09,vx:0,vy:0,vz:0});
+  const dynamics=version===2?fuelDynamics(balls,random,team=>{
+    const active=phase()[1];
+    if(active===-1||active===team){score[team]++;if(tick<1200)auto[team]++}
+  }):null;
+  if(!dynamics)for(let i=0;i<68;i++) balls.push({x:7+random()*2.5,y:.3+random()*7.4,z:.09,vx:0,vy:0,vz:0});
   function phase(){
     const t=tick/60;
     if(t<20)return ['Auto',-1];
@@ -13,7 +17,7 @@ function matchWorld(seed) {
     const shift=Math.floor((t-30)/25);
     return ['Shift '+(shift+1),shift%2?firstOff:1-firstOff];
   }
-  function step(){
+  function legacyStep(){
     const dt=1/60;
     if(tick%180===0){
       const team=(tick/180)%2, dir=team?-1:1;
@@ -30,6 +34,9 @@ function matchWorld(seed) {
       if(b.x<.1||b.x>16.44){b.x=Math.max(.1,Math.min(16.44,b.x));b.vx*=-.58}
       if(b.y<.1||b.y>7.97){b.y=Math.max(.1,Math.min(7.97,b.y));b.vy*=-.58}
     }
+  }
+  function step(){
+    if(dynamics)dynamics.step(tick);else legacyStep();
     tick++;
     if(tick===1200)firstOff=auto[0]===auto[1]?Math.floor(random()*2):Number(auto[1]>auto[0]);
   }
