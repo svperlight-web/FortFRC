@@ -12,15 +12,32 @@ let returnRoute='play';
 const screenBar=(actions='')=>'<div class="screen-bar"><a href="#'+(['settings','rules'].includes(document.body.dataset.page)?returnRoute:'play')+'">Back</a>'+actions+'</div>';
 const panel=(label,title,body,bar=screenBar())=>'<section class="panel"><small>'+label+'</small><h1>'+title+'</h1>'+body+bar+'</section>';
 function go(route){if(location.hash==='#'+route)render();else location.hash=route}
-function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=Date.now(),ranked=false,version=2){
+function start(seed=crypto.getRandomValues(new Uint32Array(1))[0],replay=false,startTime=null,ranked=false,version=2){
   game={seed,replay,ranked,version,world:matchWorld(seed,version),startTime,pausedAt:0};go('match');
 }
 function matchPage(){
-  main.innerHTML=panel('2026 · Rebuilt',game.replay?'Match replay':'Match field','<div class="match-stage"><div class="hud"><b id="blue"></b><span id="clock"></span><b id="red"></b></div><canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas></div><div class="actions"><label class="camera-label">Camera <select disabled aria-label="Field camera"><option>Overhead</option></select></label>'+(!channel?btn('Pause','pause'):'')+btn('Leave match','leave')+'</div>','');
-  main.querySelector('.hud').hidden=!save.hud;
+  main.innerHTML=`<section class="match-stage" aria-label="${game.replay?'Match replay':'Match field'}">
+    <canvas class="field" aria-label="Overhead Rebuilt competition field"></canvas>
+    <div class="timer-overlay">
+      <div class="score-strip" aria-label="Scoreboard">
+        <div class="score-red">Red <b id="red">0</b></div>
+        <div class="match-clock"><b id="clock">2:40</b><span id="phase">Auto</span></div>
+        <div class="score-blue"><b id="blue">0</b> Blue</div>
+      </div>
+      <div class="shift-notice" role="status" hidden></div>
+    </div>
+    <div class="start-signal" role="status" aria-live="assertive"></div>
+    <div class="match-controls"><label class="camera-label">Camera <select disabled aria-label="Field camera"><option>Overhead</option></select></label>
+    ${!channel?btn('Pause','pause'):''}${btn('Leave match','leave')}</div></section>`;
+  main.querySelector('.timer-overlay').hidden=!save.hud;
   const canvas=main.querySelector('canvas'),blue=main.querySelector('#blue'),red=main.querySelector('#red'),clock=main.querySelector('#clock');
+  const phaseLabel=main.querySelector('#phase'),signal=main.querySelector('.start-signal'),notice=main.querySelector('.shift-notice');
   const stage=main.querySelector('.match-stage'),select=main.querySelector('.camera-label select');
   const alive=()=>stage.isConnected;
+  function beginCountdown(){
+    if(alive() && game.startTime===null)game.startTime=(game.pausedAt||Date.now())+3000;
+  }
+  const fallbackTimer=setTimeout(beginCountdown,5000);
   import('./field-view.mjs').then(module=>alive()&&module.mountView(stage,spot,alive)).then(view=>{
     if(!view)return;
     if(!alive()){view.destroy();return}
@@ -29,17 +46,29 @@ function matchPage(){
     select.replaceChildren(...cameras.map(name=>new Option(name,name)));
     select.disabled=false;select.onchange=()=>view.view(select.value);
     view.draw(game.world);
-  }).catch(error=>{console.warn('3D field unavailable',error);if(alive())select.title='Overhead view is available on this device'});
+  }).catch(error=>{console.warn('3D field unavailable',error);if(alive())select.title='Overhead view is available on this device'}).finally(()=>{clearTimeout(fallbackTimer);beginCountdown()});
   function update(){
-    const elapsed=Math.max(0,((game.pausedAt||Date.now())-game.startTime)/1000),world=game.world;
+    const relative=game.startTime===null?null:((game.pausedAt||Date.now())-game.startTime)/1000;
+    const elapsed=Math.max(0,relative??0),world=game.world;
+    const cue=relative===null?'Loading field':relative<0?String(Math.min(3,Math.ceil(-relative))):relative<.8?'GO':'';
+    if(signal.textContent!==cue)signal.textContent=cue;
+    signal.dataset.state=relative===null?'loading':cue==='GO'?'go':'count';
     const target=Math.min(Math.floor(elapsed*60),duration*60);
     while(world.tick<target)world.step();
-    blue.textContent='Blue '+world.score[0];red.textContent='Red '+world.score[1];
-    const left=Math.ceil(duration-Math.min(duration,elapsed));clock.textContent=world.phase()[0]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    blue.textContent=world.score[0];red.textContent=world.score[1];
+    const [phase,active]=world.phase();
+    const left=Math.ceil(duration-Math.min(duration,elapsed));
+    clock.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    phaseLabel.textContent=phase;
+    stage.dataset.active=active===0?'blue':active===1?'red':'both';
+    stage.classList.toggle('endgame',phase==='End game');
+    const message=elapsed>=130&&elapsed<135?'End game · Both HUBs active':elapsed>=125&&elapsed<130?'End game in '+Math.ceil(130-elapsed):'';
+    if(notice.textContent!==message)notice.textContent=message;
+    notice.hidden=!message;
     if(fieldView)fieldView.draw(world);else drawField(canvas,world);
     if(target>=duration*60){
-      if(!game.replay){save.bolts+=100;save.history.unshift({seed:game.seed,version:game.version,score:[...world.score],at:Date.now(),ranked:game.ranked});persist()}
-      go('results');return;
+      if(!game.replay&&!game.finished){save.bolts+=100;save.history.unshift({seed:game.seed,version:game.version,score:[...world.score],at:Date.now(),ranked:game.ranked});persist()}
+      game.finished=true;go('results');return;
     }
     frame=requestAnimationFrame(update);
   }
@@ -53,7 +82,7 @@ function render(){
   document.body.dataset.page=page;
   if(page!=='match'&&page!=='results'&&page!=='room'&&page!=='ranked')disconnect();
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+page);
-  if(page==='match'&&game){matchPage();return}
+  if(page==='match'){if(!game){start();return}if(game.finished){go('results');return}matchPage();return}
   if(page==='results'&&game){
     const [blue,red]=game.world.score;main.innerHTML=panel('Final score',blue===red?'Tie game':blue>red?'Blue wins':'Red wins','<h2>Blue '+blue+' &nbsp; Red '+red+'</h2><p>'+(game.replay?'Replay complete':'Match complete · +100 Bolts')+'</p>'+btn('Return to lobby','home'),'');return;
   }
@@ -100,11 +129,11 @@ document.onclick=e=>{
     case 'home':case 'leave':game=null;go('play');break;
     case 'team':spot.red=!!v;render();break;
     case 'start':start();break;
-    case 'replay':start(save.history[v].seed,true,Date.now(),false,save.history[v].version??1);break;
+    case 'replay':start(save.history[v].seed,true,null,false,save.history[v].version??1);break;
     case 'buy':if(!save.owned.includes(v)&&save.bolts>=paints[v][2]){save.bolts-=paints[v][2];save.owned.push(v);persist();render()}break;
     case 'equip':if(save.owned.includes(v)){save.equipped=v;persist();render()}break;
     case 'hud':save.hud=!save.hud;persist();render();break;
-    case 'pause':if(game.pausedAt){game.startTime+=Date.now()-game.pausedAt;game.pausedAt=0}else game.pausedAt=Date.now();b.textContent=game.pausedAt?'Resume':'Pause';break;
+    case 'pause':if(game.pausedAt){if(game.startTime!==null)game.startTime+=Date.now()-game.pausedAt;game.pausedAt=0}else game.pausedAt=Date.now();b.textContent=game.pausedAt?'Resume':'Pause';break;
     case 'queue':case 'host':case 'join':connect(b.dataset.action);break;
   }
 };
@@ -124,7 +153,7 @@ function connect(action){
       conn.on('open',()=>{
         if(host){
           client.disconnect();
-          const payload={seed:crypto.getRandomValues(new Uint32Array(1))[0],time:Date.now()+1500};
+          const payload={seed:crypto.getRandomValues(new Uint32Array(1))[0],time:Date.now()+3200};
           conn.send(payload);start(payload.seed,false,payload.time,ranked);
         }
       });
